@@ -260,7 +260,11 @@ void gbc_main(void)
 
     useSystemTime = (bool)rg_settings_get_number(NS_APP, SETTING_SYSTIME, 1);
     loadBIOSFile = (bool)rg_settings_get_number(NS_APP, SETTING_LOADBIOS, 0);
-    autoSaveSRAM = (int)rg_settings_get_number(NS_APP, SETTING_SAVESRAM, 0);
+    // SRAM autosave is always on: 5 s unless a different non-zero delay is saved.
+    // In-game saves (e.g. Pokemon) otherwise only reach the SD card via the game menu.
+    autoSaveSRAM = (int)rg_settings_get_number(NS_APP, SETTING_SAVESRAM, 5);
+    if (autoSaveSRAM <= 0)
+        autoSaveSRAM = 5;
     sramFile = rg_emu_get_path(RG_PATH_SAVE_SRAM, app->romPath);
 
     if (!rg_storage_mkdir(rg_dirname(sramFile)))

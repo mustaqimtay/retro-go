@@ -555,7 +555,7 @@ int gnuboy_load_sram(const char *file)
 		if (fseek(f, i * 8192, SEEK_SET) == 0 && fread(cart.rambanks[i], 8192, 1, f) == 1)
 		{
 			MESSAGE_INFO("Loaded SRAM bank %d.\n", i);
-			cart.sram_saved = (1 << i);
+			cart.sram_saved |= (1 << i);
 		}
 	}
 
@@ -592,7 +592,14 @@ int gnuboy_save_sram(const char *file, bool quick_save)
 	if (!cart.has_battery || !cart.ramsize || !file || !*file)
 		return -1;
 
-	FILE *f = fopen(file, "wb");
+	// A quick save rewrites only the changed banks, so it must update the existing file in place.
+	// Opening with "wb" would truncate it and drop every bank that isn't rewritten.
+	FILE *f = quick_save ? fopen(file, "r+b") : NULL;
+	if (!f)
+	{
+		quick_save = false; // No usable file yet: write all banks
+		f = fopen(file, "wb");
+	}
 	if (!f)
 		return -2;
 
