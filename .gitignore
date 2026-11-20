@@ -21,3 +21,16 @@ build/
 /stdout.txt
 /gmon.out
 /*.exe
+.DS_Store
+.github/.DS_Store
+components/.DS_Store
+components/retro-go/.DS_Store
+components/retro-go/targets/.DS_Store
+fmsx/.DS_Store
+gwenesis/.DS_Store
+launcher/.DS_Store
+prboom-go/.DS_Store
+retro-core/.DS_Store
+retro-core/components/.DS_Store
+themes/.DS_Store
+tools/.DS_Store
