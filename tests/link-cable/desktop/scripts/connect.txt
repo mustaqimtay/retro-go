@@ -1,0 +1,12 @@
+# Link both consoles through the menu, then go back to the game.
+ms 3000
+key 100
+key 8
+key 8
+key 8
+key 8
+key 10
+expect link 1 20000
+ms 500
+key 10
+expect frames running

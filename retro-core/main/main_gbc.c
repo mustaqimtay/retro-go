@@ -1,4 +1,5 @@
 #include "shared.h"
+#include "link_cable.h"
 
 #include <sys/time.h>
 #include <gnuboy.h>
@@ -41,6 +42,12 @@ static void event_handler(int event, void *arg)
     {
         rg_display_submit(currentUpdate, 0);
     }
+#ifdef GB_LINK
+    else if (event == RG_EVENT_MENU_IDLE)
+    {
+        link_cable_idle();
+    }
+#endif
 }
 
 static bool screenshot_handler(const char *filename, int width, int height)
@@ -55,6 +62,14 @@ static bool save_state_handler(const char *filename)
 
 static bool load_state_handler(const char *filename)
 {
+#ifdef GB_LINK
+    if (link_cable_active()) // The other console can't go back in time with us
+    {
+        rg_gui_alert(_("Link cable is on"), _("Disconnect it to load a game."));
+        return false;
+    }
+#endif
+
     if (gnuboy_load_state(filename) != 0)
     {
         // If a state fails to load then we should behave as we do on boot
@@ -85,6 +100,15 @@ static bool reset_handler(bool hard)
 
     return true;
 }
+
+#ifdef GB_LINK
+static void reload_save(void)
+{
+    reset_handler(true);
+    gnuboy_load_sram(sramFile);
+    update_rtc_time();
+}
+#endif
 
 static rg_gui_event_t palette_update_cb(rg_gui_option_t *option, rg_gui_event_t event)
 {
@@ -250,6 +274,10 @@ void gbc_main(void)
         .screenshot = &screenshot_handler,
         .event = &event_handler,
         .options = &options_handler,
+    #ifdef GB_LINK
+        .linkStatus = &link_cable_status,
+        .linkMenu = &link_cable_menu,
+    #endif
     };
 
     app = rg_system_reinit(AUDIO_SAMPLE_RATE, &handlers, NULL);
@@ -269,6 +297,10 @@ void gbc_main(void)
 
     if (!rg_storage_mkdir(rg_dirname(sramFile)))
         RG_LOGE("Unable to create SRAM folder...");
+
+#ifdef GB_LINK
+    link_cable_init(sramFile, &reload_save);
+#endif
 
     // Initialize the emulator
     if (gnuboy_init(app->sampleRate, GB_AUDIO_STEREO_S16, GB_PIXEL_565_BE, &video_callback, &audio_callback) < 0)
@@ -360,6 +392,9 @@ void gbc_main(void)
             gnuboy_set_framebuffer(currentUpdate->data);
         }
         gnuboy_run(drawFrame);
+    #ifdef GB_LINK
+        link_cable_frame();
+    #endif
 
         if (autoSaveSRAM > 0)
         {

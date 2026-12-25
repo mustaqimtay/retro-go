@@ -1,0 +1,29 @@
+# Both saves stand below Elm's lab door in New Bark Town. The door is re-aimed at the Cable Club (test shortcut).
+2700 0
+mash 3 80
+120 0
+mash 6 10
+mash 6 20
+300 0
+warp 20 1
+step U 1
+300 0
+step U 3
+step R 5
+sync 1
+step U 1
+20 0
+mashto dcb6 02 10 120
+200 0
+mash 4 20
+MASTER: step L 1
+SLAVE: step R 2
+step U 3
+MASTER: 8 1
+SLAVE: 8 2
+40 0
+sync 2
+mash 1 10
+text 3000 CANCEL
+120 0
+shot menu

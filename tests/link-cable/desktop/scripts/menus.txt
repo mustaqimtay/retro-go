@@ -1,0 +1,102 @@
+# keys: 10=A 20=B 4=up 8=down 100=MENU. Every page of the Link cable menu, on both consoles.
+ms 4000
+key 100
+shot 01-game-menu
+key 8
+key 8
+key 8
+key 8
+RED: key 10
+RED: ms 1500
+RED: shot 02-searching
+# cancel, then search again
+RED: key 10
+RED: expect frames running
+RED: key 100
+RED: key 8
+RED: key 8
+RED: key 8
+RED: key 8
+RED: key 10
+meet 1
+BLUE: ms 1000
+BLUE: key 10
+expect link 1 3000
+ms 1500
+shot 03-connected
+key 10
+expect frames running
+key 100
+shot 04-game-menu-on
+key 20
+meet 2
+# BLUE sits in a menu for 6 s: must not disconnect
+BLUE: key 100
+RED: expect frames running
+ms 6000
+expect link 1 10
+meet 3
+BLUE: key 20
+# loading a state must be refused while linked
+RED: key 100
+RED: key 8
+RED: key 8
+RED: key 10
+RED: ms 500
+RED: key 10
+RED: ms 500
+RED: shot 05-load-refused
+RED: key 10
+RED: ms 300
+expect link 1 10
+meet 4
+# radio dropout longer than the timeout
+RED: air off
+expect link 0 6000
+ms 700
+shot 06-lost
+expect frames paused
+meet 5
+RED: air on
+expect link 1 3000
+ms 500
+expect frames running
+shot 07-back
+meet 6
+# RED disconnects for good, BLUE keeps waiting, then restores the backup
+RED: key 100
+RED: key 8
+RED: key 8
+RED: key 8
+RED: key 8
+RED: key 10
+RED: ms 500
+RED: key 8
+RED: shot 08-disconnect
+RED: key 10
+RED: expect link 0 100
+RED: expect frames running
+BLUE: expect link 0 6000
+BLUE: ms 700
+BLUE: key 10
+BLUE: expect frames running
+BLUE: key 100
+BLUE: shot 09-waiting
+BLUE: key 8
+BLUE: key 8
+BLUE: key 8
+BLUE: key 8
+BLUE: key 10
+BLUE: ms 500
+BLUE: key 8
+BLUE: key 8
+BLUE: shot 10-restore
+BLUE: key 10
+BLUE: ms 500
+BLUE: shot 11-restore-confirm
+BLUE: key 4
+BLUE: key 10
+BLUE: ms 1500
+BLUE: expect frames running
+BLUE: shot 12-restarted
+meet 7

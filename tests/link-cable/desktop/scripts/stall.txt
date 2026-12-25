@@ -1,0 +1,30 @@
+# After sim/scripts/enter-trade.txt: one player opens a menu while the other's game is waiting for a byte.
+meet 30
+SLAVE: key 100
+MASTER: mash 1 8
+MASTER: mash 1 10
+MASTER: text 600 STATS
+MASTER: mash 1 1
+MASTER: key 10
+MASTER: ms 2500
+MASTER: shot stall
+MASTER: expect frames paused
+MASTER: expect link 1 10
+SLAVE: ms 9000
+meet 31
+SLAVE: key 20
+ms 1500
+expect link 1 10
+expect frames running
+MASTER: shot stall-resumed
+meet 32
+# the same again, but give up this time
+SLAVE: key 100
+MASTER: ms 3000
+MASTER: expect frames paused
+MASTER: key 100
+MASTER: ms 500
+MASTER: expect link 0 10
+MASTER: expect frames running
+MASTER: shot stall-gave-up
+meet 33

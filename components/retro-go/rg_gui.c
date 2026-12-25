@@ -1003,6 +1003,10 @@ intptr_t rg_gui_dialog(const char *title, const rg_gui_option_t *options_const, 
 
         rg_task_delay(20);
         rg_system_tick(0);
+        // Not using rg_system_event() because it would fill the crash log
+        const rg_app_t *app = rg_system_get_app();
+        if (app->handlers.event)
+            app->handlers.event(RG_EVENT_MENU_IDLE, NULL);
     }
 
     rg_input_wait_for_key(joystick, false, 1000);
@@ -2276,11 +2280,14 @@ void rg_gui_game_menu(void)
 {
     const char *rom_path = rg_system_get_app()->romPath;
     bool have_option_btn = rg_input_key_is_present(RG_KEY_OPTION);
+    const rg_handlers_t *handlers = &rg_system_get_app()->handlers;
+    char *link_status = handlers->linkStatus ? (char *)handlers->linkStatus() : NULL;
     const rg_gui_option_t choices[] = {
         {1000, _("Save & Continue"), NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         {2000, _("Save & Quit"),     NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         {3001, _("Load game"),       NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         {3000, _("Reset"),           NULL, RG_DIALOG_FLAG_NORMAL, NULL},
+        {4000, _("Link cable"),      link_status, link_status ? RG_DIALOG_FLAG_NORMAL : RG_DIALOG_FLAG_HIDDEN, NULL},
         #ifdef RG_ENABLE_NETPLAY
         {5000, _("Netplay"),         NULL, RG_DIALOG_FLAG_NORMAL, NULL},
         #endif
@@ -2312,6 +2319,7 @@ void rg_gui_game_menu(void)
         case 3001: if ((slot = rg_gui_savestate_menu(_("Load"), rom_path)) >= 0) rg_emu_load_state(slot); break;
         case 3002: rg_emu_reset(false); break;
         case 3003: rg_emu_reset(true); break;
+        case 4000: handlers->linkMenu(); break;
     #ifdef RG_ENABLE_NETPLAY
         case 5000: rg_netplay_quick_start(); break;
     #endif

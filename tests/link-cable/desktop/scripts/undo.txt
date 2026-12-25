@@ -1,0 +1,16 @@
+# After a trade: lose the connection and restore the backup on both consoles.
+meet 20
+ms 6500
+air off
+expect link 0 6000
+ms 700
+key 8
+key 8
+key 10
+ms 500
+shot undo-confirm
+key 4
+key 10
+ms 1000
+expect frames running
+meet 21

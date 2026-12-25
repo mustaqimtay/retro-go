@@ -3,6 +3,9 @@
 #include "lcd.h"
 #include "cpu.h"
 #include "sound.h"
+#ifdef GB_LINK
+#include "gblink.h"
+#endif
 
 // For cycle accurate emulation this needs to be 1
 // Anything above 10 have diminishing returns
@@ -199,6 +202,10 @@ static inline void timer_advance(int cycles)
 	}
 }
 
+#ifdef GB_LINK_SIM
+void gblink_sim_tick(int cycles);
+#endif
+
 /* cnt - time to emulate, expressed in real clock cycles */
 static inline void serial_advance(int cycles)
 {
@@ -207,7 +214,12 @@ static inline void serial_advance(int cycles)
 		GB.serial -= cycles << 1;
 		if (GB.serial <= 0)
 		{
+#ifdef GB_LINK
+			int data = gblink_exchange(R_SB);
+			R_SB = data < 0 ? 0xFF : data;
+#else
 			R_SB = 0xFF;
+#endif
 			R_SC &= 0x7f;
 			GB.serial = 0;
 			gb_hw_interrupt(IF_SERIAL, 1);
@@ -215,6 +227,27 @@ static inline void serial_advance(int cycles)
 		}
 	}
 }
+
+#ifdef GB_LINK
+/* The other Game Boy is clocking a byte into us. cycles are fixed-speed (2MHz) units. */
+static inline void link_advance(int cycles)
+{
+#ifdef GB_LINK_SIM
+	gblink_sim_tick(cycles);
+#endif
+	if (!gblink_tick(cycles))
+		return;
+
+	int data = gblink_sync((R_SC & 0x81) == 0x80, R_SB);
+	if (data >= 0)
+	{
+		R_SB = data;
+		R_SC &= 0x7f;
+		gb_hw_interrupt(IF_SERIAL, 1);
+		gb_hw_interrupt(IF_SERIAL, 0);
+	}
+}
+#endif
 
 static inline int exec_cb(void)
 {
@@ -792,6 +825,9 @@ _skip:
 			count <<= 1;
 
 		/* Advance fixed-speed counters */
+#ifdef GB_LINK
+		link_advance(count);
+#endif
 		gb_lcd_emulate(count);
 		gb_sound_advance(count);
 		// gb_sound_emulate(count);

@@ -122,6 +122,7 @@ typedef enum
     RG_EVENT_REDRAW       = RG_EVENT_TYPE_SYSTEM | 3,
     RG_EVENT_SPEEDUP      = RG_EVENT_TYPE_SYSTEM | 4,
     RG_EVENT_SCREENSHOT   = RG_EVENT_TYPE_SYSTEM | 5,
+    RG_EVENT_MENU_IDLE    = RG_EVENT_TYPE_MENU | 1, // Sent repeatedly while a dialog is open
     RG_EVENT_SHUTDOWN     = RG_EVENT_TYPE_POWER | 1,
     RG_EVENT_SLEEP        = RG_EVENT_TYPE_POWER | 2,
 } rg_event_t;
@@ -137,6 +138,8 @@ typedef struct
     int (*memWrite)(int addr, int value);                            // Used by for cheats and debugging
     void (*options)(rg_gui_option_t *dest);                          // Add extra options to rg_gui_options_menu()
     void (*about)(rg_gui_option_t *dest);                            // Add extra options to rg_gui_about_menu()
+    const char *(*linkStatus)(void);                                 // Adds "Link cable" to rg_gui_game_menu(), returns its value
+    void (*linkMenu)(void);                                          // Called when "Link cable" is selected
 } rg_handlers_t;
 
 typedef struct
