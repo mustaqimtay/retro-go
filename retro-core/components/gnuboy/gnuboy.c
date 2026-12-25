@@ -1,5 +1,8 @@
 #include <stdlib.h>
 #include <string.h>
+#if defined(GB_LINK) && defined(ESP_PLATFORM)
+#include <esp_heap_caps.h>
+#endif
 #include "gnuboy.h"
 #include "hw.h"
 #include "cpu.h"
@@ -174,12 +177,24 @@ int gnuboy_load_bios_file(const char *file)
 }
 
 
+static byte *alloc_bank(int bank)
+{
+#if defined(GB_LINK) && defined(ESP_PLATFORM)
+	// malloc would fill the internal memory with ROM, but the link cable's radio needs about 90 KB of it.
+	// Only bank 0 stays there: it is always mapped, and by far the busiest.
+	byte *ptr = bank > 0 ? heap_caps_malloc(BANK_SIZE, MALLOC_CAP_SPIRAM) : NULL;
+	if (ptr)
+		return ptr;
+#endif
+	return malloc(BANK_SIZE);
+}
+
 void gnuboy_load_bank(int bank)
 {
 	const size_t OFFSET = bank * BANK_SIZE;
 
 	if (!cart.rombanks[bank])
-		cart.rombanks[bank] = malloc(BANK_SIZE);
+		cart.rombanks[bank] = alloc_bank(bank);
 
 	if (!cart.romFile)
 		return;

@@ -3,6 +3,7 @@
 #include "link_radio.h"
 
 #include <esp_event.h>
+#include <esp_heap_caps.h>
 #include <esp_idf_version.h>
 #include <esp_now.h>
 #include <esp_system.h>
@@ -40,6 +41,13 @@ bool link_radio_start(void)
     emu_task = xTaskGetCurrentTaskHandle();
     memcpy(peer.peer_addr, broadcast, sizeof(broadcast));
     cfg.nvs_enable = 0;
+    // We only exchange tiny packets. The defaults are meant for fast downloads and need more internal memory
+    cfg.static_rx_buf_num = 4;
+    cfg.dynamic_rx_buf_num = 8;
+    cfg.static_tx_buf_num = 6;
+    cfg.mgmt_sbuf_num = 8;
+    cfg.ampdu_rx_enable = 0;
+    cfg.ampdu_tx_enable = 0;
 
     nvs_flash_init(); // Only used for radio calibration data, it works without
     err = esp_event_loop_create_default();
@@ -55,6 +63,7 @@ bool link_radio_start(void)
     TRY(esp_now_init());
     TRY(esp_now_register_recv_cb(on_receive));
     TRY(esp_now_add_peer(&peer));
+    RG_LOGI("Radio on. Internal memory left: %d KB", (int)heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024);
     return true;
 fail:
     link_radio_stop();

@@ -24,11 +24,23 @@ Good to know:
 
 ## Hardware
 
-Enabled for the `esp32-s3-devkit-st7789` target only (see `RG_ENABLE_GB_LINK` in `retro-core/CMakeLists.txt`).
+Enabled for two targets, which differ only in where games and saves are kept (see `RG_ENABLE_GB_LINK` in
+`retro-core/CMakeLists.txt`):
+
+| Target | Storage |
+| --- | --- |
+| `esp32-s3-devkit-st7789` | microSD card |
+| `esp32-s3-devkit-st7789-flash` | Internal flash partition `vfs`, 10 MB. For when the card or its reader doesn't work. |
 
 The Wi-Fi driver makes `retro-core` about 1.3 MB, which doesn't fit its usual 1 MB partition. The table in
 [link-cable-partitions.csv](retro-core/link-cable-partitions.csv) gives it a 1.5 MB slot at 0x470000 instead.
-That area is unused on SD card boards. **Don't use this table on a board with a `vfs` partition: that's where its games are.**
+The rest of the flash, from 0x5f0000, becomes the `vfs` partition of the `-flash` target.
+
+**Don't write this table to an `esp32-s3-devkit` board.** Its own `vfs` partition starts at 0x470000, so its games
+would be overwritten.
+
+The radio needs about 90 KB of internal memory. To leave room for it, only the first 16 KB of a Game Boy ROM is kept
+in internal memory and the rest goes to PSRAM. With the radio on, about 36 KB stays free.
 
 One-time setup of a board that already runs Retro-Go. Take the batteries out first, and back up the flash:
 
@@ -37,6 +49,10 @@ One-time setup of a board that already runs Retro-Go. Take the batteries out fir
     esptool.py --chip esp32s3 --port PORT write_flash 0x8000 table.bin
     python rg_tool.py --target esp32-s3-devkit-st7789 --port PORT build retro-core
     python rg_tool.py --target esp32-s3-devkit-st7789 --port PORT flash retro-core
+
+For the `-flash` target, use that name instead, build and flash `launcher` too, and write a FAT image with the games
+to 0x5f0000. [FLASH.md](FLASH.md) explains how storage in internal flash works. **Writing an image replaces all
+saves on the console.**
 
 To go back, write `old-table.bin` to 0x8000. The previous emulator is still in its old place.
 
