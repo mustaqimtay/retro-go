@@ -438,6 +438,90 @@ static void about_handler(rg_gui_option_t *dest)
     *dest++ = (rg_gui_option_t)RG_DIALOG_END;
 }
 
+#ifdef RG_LAUNCHER_AUTOSTART_DIR
+// Opt-in, for boards without buttons: a target's config.h defines RG_LAUNCHER_AUTOSTART_DIR (e.g. "/sd/roms/gbc"),
+// and optionally RG_LAUNCHER_AUTOSTART_MATCH (a file name substring to try first). At launcher start it lists the
+// .gb/.gbc files in that folder in the log, reads each candidate all the way through, and starts the first readable
+// one in retro-core. A damaged ROM is skipped, so a bad file can't put the board in a crash loop.
+// The game starts without RG_BOOT_ONCE, so later resets boot straight back into it.
+// RG_BASE_PATH_CONFIG/autostart.done holds the last path started. The same game isn't started twice from the
+// launcher, so quitting to the launcher works. The marker is removed when no candidate is readable, so a
+// replaced ROM is picked up again. Targets that don't define RG_LAUNCHER_AUTOSTART_DIR are unaffected.
+#define AUTOSTART_MAX 16
+typedef struct { char path[AUTOSTART_MAX][RG_PATH_MAX + 1]; size_t size[AUTOSTART_MAX]; int count; } autostart_list_t;
+
+static int autostart_scan_cb(const rg_scandir_t *file, void *arg)
+{
+    autostart_list_t *list = arg;
+    const char *ext = rg_extension(file->basename);
+    // Skip hidden files such as the 4 KB "._name.gbc" metadata files macOS Finder writes to FAT cards.
+    if (!file->is_file || file->basename[0] == '.' || !ext || (strcasecmp(ext, "gbc") && strcasecmp(ext, "gb")) || list->count >= AUTOSTART_MAX)
+        return RG_SCANDIR_CONTINUE;
+    RG_LOGI("autostart: found %s (%d bytes)", file->path, (int)file->size);
+    int pos = list->count++;
+#ifdef RG_LAUNCHER_AUTOSTART_MATCH
+    if (strstr(file->basename, RG_LAUNCHER_AUTOSTART_MATCH)) // preferred: move to the front
+    {
+        memmove(&list->path[1], &list->path[0], sizeof(list->path[0]) * pos);
+        memmove(&list->size[1], &list->size[0], sizeof(list->size[0]) * pos);
+        pos = 0;
+    }
+#endif
+    memcpy(list->path[pos], file->path, RG_PATH_MAX + 1); // same size as rg_scandir_t.path
+    list->size[pos] = file->size;
+    return RG_SCANDIR_CONTINUE;
+}
+
+static bool autostart_file_readable(const char *path, size_t expected)
+{
+    size_t total = 0, chunk = 32 * 1024, got;
+    void *buffer = malloc(chunk);
+    FILE *fp = fopen(path, "rb");
+    if (fp && buffer)
+        while ((got = fread(buffer, 1, chunk, fp)) > 0)
+            total += got;
+    if (fp)
+        fclose(fp);
+    free(buffer);
+    RG_LOGI("autostart: read %d of %d bytes from %s", (int)total, (int)expected, path);
+    return expected > 0x150 && total == expected;
+}
+
+static void autostart_once(void)
+{
+    const char *marker = RG_BASE_PATH_CONFIG "/autostart.done";
+    autostart_list_t *list = calloc(1, sizeof(autostart_list_t));
+    char *previous = NULL;
+    size_t previous_len = 0;
+    if (!list || !rg_storage_ready())
+        goto done;
+    if (rg_storage_read_file(marker, (void **)&previous, &previous_len, 0))
+        previous = realloc(previous, previous_len + 1), previous[previous_len] = 0;
+    rg_storage_scandir(RG_LAUNCHER_AUTOSTART_DIR, autostart_scan_cb, list, RG_SCANDIR_FILES | RG_SCANDIR_STAT | RG_SCANDIR_SORT);
+    for (int i = 0; i < list->count; i++)
+    {
+        if (!autostart_file_readable(list->path[i], list->size[i]))
+        {
+            RG_LOGW("autostart: skipping unreadable %s", list->path[i]);
+            continue;
+        }
+        if (previous && strcmp(previous, list->path[i]) == 0)
+        {
+            RG_LOGI("autostart: %s was already started once, staying in the launcher", list->path[i]);
+            goto done;
+        }
+        RG_LOGI("autostart: starting %s", list->path[i]);
+        rg_storage_write_file(marker, list->path[i], strlen(list->path[i]), 0);
+        rg_system_switch_app("retro-core", "gbc", list->path[i], 0);
+    }
+    RG_LOGW("autostart: no readable .gb/.gbc file in %s", RG_LAUNCHER_AUTOSTART_DIR);
+    rg_storage_delete(marker);
+done:
+    free(previous);
+    free(list);
+}
+#endif
+
 void app_main(void)
 {
     const rg_handlers_t handlers = {
@@ -467,6 +551,10 @@ void app_main(void)
     // stop working. Lowering CONFIG_SPIRAM_MALLOC_ALWAYSINTERNAL and manually using rg_alloc to do internal allocs when
     // needed is a better solution, but that would have to be done for every app. This is a good workaround for now.
     heap_caps_malloc_extmem_enable(1024);
+#endif
+
+#ifdef RG_LAUNCHER_AUTOSTART_DIR
+    autostart_once();
 #endif
 
     retro_loop();
