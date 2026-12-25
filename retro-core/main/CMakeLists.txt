@@ -5,3 +5,8 @@ rg_setup_compile_options(-O2 -Wno-error=format)
 if(RG_ENABLE_GB_LINK)
     component_compile_options(-DGB_LINK)
 endif()
+if(RG_BUILD_TARGET STREQUAL "RG_TARGET_ESP32_S3_DEVKIT_ST7789_REMOTE")
+    # Test only: play over USB, see tests/link-cable/remote
+    target_sources(${COMPONENT_LIB} PRIVATE "${CMAKE_CURRENT_LIST_DIR}/../../tests/link-cable/remote/remote.c")
+    set_source_files_properties("main_gbc.c" PROPERTIES COMPILE_DEFINITIONS "gnuboy_run=remote_gnuboy_run")
+endif()

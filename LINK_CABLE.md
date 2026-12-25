@@ -89,3 +89,14 @@ replaces whatever the board runs**, so back up the flash first.
 
 If flashing stops with `StopIteration`, run `esptool.py --no-stub ... write_flash` with the files listed in
 `/tmp/link-partner/flash_args`.
+
+### Trading with a board that has no screen or buttons
+
+The target `esp32-s3-devkit-st7789-remote` is the `-flash` target plus a test tool that lets a computer play over USB,
+so a bare ESP32-S3 board (16 MB flash, 8 MB PSRAM) can be the other player in a real trade. Nothing may be connected to
+its button pins. Set the board up like a `-flash` one, then:
+
+    python tests/link-cable/remote/remote.py PORT screen info "mash 1 10" "shot picture.png"
+
+It takes the commands of `tests/link-cable/sim/scripts`. **Don't flash this build to a real console.** When switching
+between this and another target, delete `retro-core/sdkconfig` first, because their USB settings differ.

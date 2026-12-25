@@ -116,35 +116,39 @@ static void battle(int max_turns)
     }
 }
 
+static void run_line(char *l)
+{
+    char s[200]; int n; unsigned p, q, r;
+    if (l[0] == '#') return;
+    // lines starting with "RED:" / "BLUE:" run on one console only
+    char *c = l, *colon = strchr(l, ':');
+    if (colon && isupper((unsigned char)l[0])) { *colon = 0; const char *role = gblink_stats()->exchanges > gblink_stats()->served ? "MASTER" : "SLAVE"; if (strcmp(l, name) && strcmp(l, role)) return; c = colon + 1; while (*c == ' ') c++; }
+    if (sscanf(c, "step %c %d", s, &n) == 2) step(s[0], n);
+    else if (sscanf(c, "shot %199s", s) == 1) shot(s);
+    else if (sscanf(c, "save %199s", s) == 1) { char b[600]; snprintf(b, sizeof b, "%s%s_%s.sram", prefix, s, name); gnuboy_save_sram(b, false); }
+    else if (sscanf(c, "mash %d %x", &n, &p) == 2) while (n--) press(p, 6, 24);
+    else if (sscanf(c, "sync %d", &n) == 1) while (!sim->barrier(sim->ctx, n) && !sim->stop(sim->ctx)) run(1);
+    else if (sscanf(c, "warp %d %d", &p, &q) == 2) { byte *w = cart.rombanks[0x6a] + 0x350; w[2] = 1; w[3] = p; w[4] = q; } // test only: re-aim Elm's lab door
+    else if (sscanf(c, "wset %x %199s", &p, s) == 2) for (int i = 0; s[i * 2]; i++) { unsigned v; sscanf(s + i * 2, "%2x", &v); WRAM(p + i) = v; }
+    else if (sscanf(c, "wget %x %d", &p, &n) == 2) { printf("[%s] %04x:", name, p); while (n--) printf(" %02x", WRAM(p++)); printf("\n"); }
+    else if (sscanf(c, "until %x %x %d", &p, &q, &n) == 3) { while (n > 0 && WRAM(p) != q) run(1), n--; printf("[%s] until %04x=%02x: %s\n", name, p, q, WRAM(p) == q ? "ok" : "TIMED OUT"); }
+    else if (sscanf(c, "mashto %x %x %x %d", &p, &q, &r, &n) == 4) { while (n-- > 0 && WRAM(p) != q) press(r, 6, 24); printf("[%s] mashto %04x=%02x: %s\n", name, p, q, WRAM(p) == q ? "ok" : "TIMED OUT"); }
+    else if (sscanf(c, "text %d %199[^\n]", &n, s) == 2) { while (n > 0 && !on_screen(s)) run(1), n--; if (!on_screen(s)) printf("[%s] text '%s': TIMED OUT\n", name, s); }
+    else if (sscanf(c, "battle %d", &n) == 1) battle(n);
+    else if (!strncmp(c, "info", 4)) info();
+#ifdef LINK_DESKTOP
+    else if (desktop_command(c)) return;
+#endif
+    else if (sscanf(c, "%d %x", &n, &p) == 2) press(p, n, 0);
+}
+
 static int play_script(const char *path)
 {
     FILE *f = fopen(path, "r");
     if (!f) return 4;
-    char l[256], s[200]; int n; unsigned p, q, r;
+    char l[256];
     while (fgets(l, sizeof l, f) && !sim->stop(sim->ctx))
-    {
-        if (l[0] == '#') continue;
-        // lines starting with "RED:" / "BLUE:" run on one console only
-        char *c = l, *colon = strchr(l, ':');
-        if (colon && isupper((unsigned char)l[0])) { *colon = 0; const char *role = gblink_stats()->exchanges > gblink_stats()->served ? "MASTER" : "SLAVE"; if (strcmp(l, name) && strcmp(l, role)) continue; c = colon + 1; while (*c == ' ') c++; }
-        if (sscanf(c, "step %c %d", s, &n) == 2) step(s[0], n);
-        else if (sscanf(c, "shot %199s", s) == 1) shot(s);
-        else if (sscanf(c, "save %199s", s) == 1) { char b[600]; snprintf(b, sizeof b, "%s%s_%s.sram", prefix, s, name); gnuboy_save_sram(b, false); }
-        else if (sscanf(c, "mash %d %x", &n, &p) == 2) while (n--) press(p, 6, 24);
-        else if (sscanf(c, "sync %d", &n) == 1) while (!sim->barrier(sim->ctx, n) && !sim->stop(sim->ctx)) run(1);
-        else if (sscanf(c, "warp %d %d", &p, &q) == 2) { byte *w = cart.rombanks[0x6a] + 0x350; w[2] = 1; w[3] = p; w[4] = q; } // test only: re-aim Elm's lab door
-        else if (sscanf(c, "wset %x %199s", &p, s) == 2) for (int i = 0; s[i * 2]; i++) { unsigned v; sscanf(s + i * 2, "%2x", &v); WRAM(p + i) = v; }
-        else if (sscanf(c, "wget %x %d", &p, &n) == 2) { printf("[%s] %04x:", name, p); while (n--) printf(" %02x", WRAM(p++)); printf("\n"); }
-        else if (sscanf(c, "until %x %x %d", &p, &q, &n) == 3) { while (n > 0 && WRAM(p) != q) run(1), n--; printf("[%s] until %04x=%02x: %s\n", name, p, q, WRAM(p) == q ? "ok" : "TIMED OUT"); }
-        else if (sscanf(c, "mashto %x %x %x %d", &p, &q, &r, &n) == 4) { while (n-- > 0 && WRAM(p) != q) press(r, 6, 24); printf("[%s] mashto %04x=%02x: %s\n", name, p, q, WRAM(p) == q ? "ok" : "TIMED OUT"); }
-        else if (sscanf(c, "text %d %199[^\n]", &n, s) == 2) { while (n > 0 && !on_screen(s)) run(1), n--; if (!on_screen(s)) printf("[%s] text '%s': TIMED OUT\n", name, s); }
-        else if (sscanf(c, "battle %d", &n) == 1) battle(n);
-        else if (!strncmp(c, "info", 4)) info();
-#ifdef LINK_DESKTOP
-        else if (desktop_command(c)) continue;
-#endif
-        else if (sscanf(c, "%d %x", &n, &p) == 2) press(p, n, 0);
-    }
+        run_line(l);
     fclose(f);
     return 0;
 }

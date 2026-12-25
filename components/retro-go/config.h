@@ -16,6 +16,8 @@
 #include "targets/esplay-micro/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT)
 #include "targets/esp32-s3-devkit/config.h"
+#elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_REMOTE)
+#include "targets/esp32-s3-devkit-st7789-remote/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_FLASH)
 #include "targets/esp32-s3-devkit-st7789-flash/config.h"
 #elif defined(RG_TARGET_FRI3D_2024)
