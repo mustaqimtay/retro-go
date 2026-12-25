@@ -76,3 +76,16 @@ These run on a computer. They need a Pokemon Crystal ROM and two saves standing 
   `build.sh <dir>`, then `pair.sh <dir> <new output dir> <rom> <red.sram> <blue.sram> <script>`.
   `scripts/menus.txt` visits every page. For a full trade, join `scripts/connect.txt`, `../sim/scripts/trade.txt`
   and `scripts/undo.txt` into one file.
+
+### Testing one console
+
+`tests/link-cable/partner` turns any ESP32-S3 board into a stand-in for the other console, to try the menu and the
+radio range. The console connects to it as usual, but it can't trade: it refuses every byte a game sends. **Flashing it
+replaces whatever the board runs**, so back up the flash first.
+
+    cd tests/link-cable/partner
+    idf.py -B /tmp/link-partner -D SDKCONFIG=/tmp/link-partner/sdkconfig build
+    idf.py -B /tmp/link-partner -D SDKCONFIG=/tmp/link-partner/sdkconfig -p PORT flash monitor
+
+If flashing stops with `StopIteration`, run `esptool.py --no-stub ... write_flash` with the files listed in
+`/tmp/link-partner/flash_args`.
