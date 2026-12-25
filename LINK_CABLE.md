@@ -22,6 +22,17 @@ Good to know:
 - Any two Game Boy games can link. Whether they understand each other is up to the games, as with a real cable.
 - Only two consoles can link at a time within radio range.
 
+## Tested on real boards (2026-12-25)
+
+Two ESP32-S3 boards next to each other, Pokemon Crystal on both, played over USB:
+
+- One trade (Celebi for Rattata). Both games agreed, and both still did after a restart.
+- One battle to the end. Both games agreed on the result.
+- No lost connections, about 60 fps while trading, 31 KB of internal memory free. About 4% of the bytes in the trade
+  had to be resent, 6.7 ms per byte on average.
+
+Not tested: range, a real console's buttons and menus, and other games.
+
 ## Hardware
 
 Enabled for two targets, which differ only in where games and saves are kept (see `RG_ENABLE_GB_LINK` in
