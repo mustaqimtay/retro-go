@@ -32,6 +32,7 @@ static void lcd_deinit(void);
 static void lcd_sync(void);
 static void lcd_set_rotation(int rotation);
 static void lcd_set_backlight(float percent);
+static int backlight_limit = 100;
 static void lcd_set_window(int left, int top, int width, int height);
 static inline uint16_t *lcd_get_buffer(size_t length);
 static inline void lcd_send_buffer(uint16_t *buffer, size_t length);
@@ -456,7 +457,13 @@ void rg_display_set_backlight(display_backlight_t percent)
 {
     config.backlight = RG_MIN(RG_MAX(percent, RG_DISPLAY_BACKLIGHT_MIN), RG_DISPLAY_BACKLIGHT_MAX);
     rg_settings_set_number(NS_GLOBAL, SETTING_BACKLIGHT, config.backlight);
-    lcd_set_backlight(config.backlight);
+    lcd_set_backlight(RG_MIN((int)config.backlight, backlight_limit));
+}
+
+void rg_display_limit_backlight(int max_percent)
+{
+    backlight_limit = max_percent;
+    lcd_set_backlight(RG_MIN((int)config.backlight, backlight_limit));
 }
 
 display_backlight_t rg_display_get_backlight(void)

@@ -51,6 +51,8 @@ static struct
 } audio;
 static rg_audio_counters_t counters;
 
+static int volume_limit = 100;
+
 static const char *SETTING_DRIVER = "AudioDriver";
 static const char *SETTING_DEVICE = "AudioDevice";
 static const char *SETTING_VOLUME = "Volume";
@@ -96,7 +98,7 @@ void rg_audio_init(int sampleRate)
         if (audio.driver->set_mute)
             audio.driver->set_mute(audio.muted);
         if (audio.driver->set_volume)
-            audio.driver->set_volume(audio.volume);
+            audio.driver->set_volume(RG_MIN(audio.volume, volume_limit));
 
         RG_LOGI("Audio ready. sink='%s', samplerate=%d, volume=%d\n",
             audio.sink->name, audio.sampleRate, audio.volume);
@@ -194,9 +196,16 @@ void rg_audio_set_volume(int percent)
     RG_ASSERT(audio.driver != NULL, "Audio device not ready!");
     audio.volume = RG_MIN(RG_MAX(percent, 0), 100);
     if (audio.driver->set_volume)
-        audio.driver->set_volume(audio.volume);
+        audio.driver->set_volume(RG_MIN(audio.volume, volume_limit));
     rg_settings_set_number(NS_GLOBAL, SETTING_VOLUME, audio.volume);
     RG_LOGI("Volume set to %d%%\n", audio.volume);
+}
+
+void rg_audio_limit_volume(int max_percent)
+{
+    volume_limit = max_percent;
+    if (audio.driver && audio.driver->set_volume)
+        audio.driver->set_volume(RG_MIN(audio.volume, volume_limit));
 }
 
 bool rg_audio_get_mute(void)

@@ -57,6 +57,13 @@ back in a new image at 0x5f0000.
 The radio needs about 90 KB of internal memory. To leave room for it, only the first 16 KB of a Game Boy ROM is kept
 in internal memory and the rest goes to PSRAM. With the radio on, about 36 KB stays free.
 
+### Restarts while linked
+
+A console that restarts when it connects or during a trade, but not on a power bank, isn't getting enough power
+(seen on 2026-12-28 with two AA batteries). To lower the peaks, the radio sends at 5 dBm instead of 20 (`TX_POWER` in
+`link_radio.c`), and brightness and volume are capped at 25% and 20% while the link cable is on (`link_cable.c`). The
+player's own settings are kept. Not measured or tested on batteries yet, and the shorter range isn't tested either.
+
 One-time setup of a board that already runs Retro-Go. Take the batteries out first, and back up the flash:
 
     gen_esp32part.py --flash-size 16MB retro-core/link-cable-partitions.csv table.bin
