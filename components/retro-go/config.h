@@ -20,6 +20,12 @@
 #include "targets/esp32-s3-devkit-st7789-remote/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_FLASH)
 #include "targets/esp32-s3-devkit-st7789-flash/config.h"
+#elif defined(RG_TARGET_ESP32_S3_DEVKIT_LINK)
+#include "targets/esp32-s3-devkit-link/config.h"
+#elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2_FLASH)
+#include "targets/esp32-s3-devkit-st7789-v2-flash/config.h"
+#elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2)
+#include "targets/esp32-s3-devkit-st7789-v2/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789)
 #include "targets/esp32-s3-devkit-st7789/config.h"
 #elif defined(RG_TARGET_FRI3D_2024)

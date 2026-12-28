@@ -9,6 +9,9 @@
 
 // A real cable accepts any pair of games (Crystal trades with Gold), so we don't compare them either
 #define ANY_GAME 1
+// The radio, screen and speaker together can be too much for the batteries, so the last two are capped while linked
+#define LINK_MAX_BACKLIGHT 25
+#define LINK_MAX_VOLUME 20
 #define STALL_NOTICE_US 1000000 // tell the player why the game is frozen after this long
 
 enum { ITEM_NONE, ITEM_BACK, ITEM_DISCONNECT, ITEM_RESTORE };
@@ -81,6 +84,12 @@ static bool backup_save(void)
     return have_backup;
 }
 
+static void save_power(bool enable)
+{
+    rg_display_limit_backlight(enable ? LINK_MAX_BACKLIGHT : 100);
+    rg_audio_limit_volume(enable ? LINK_MAX_VOLUME : 100);
+}
+
 static void stop(void)
 {
     if (!active)
@@ -88,6 +97,7 @@ static void stop(void)
     active = was_connected = give_up = false;
     gblink_stop();
     link_radio_stop();
+    save_power(false);
     RG_LOGI("Link cable off");
 }
 
@@ -96,8 +106,11 @@ static bool start(void)
     rg_gui_draw_hourglass();
     if (!backup_save() && !rg_gui_confirm(_("Save backup failed"), _("Connect anyway?"), false))
         return false;
+    save_power(true);
+    rg_task_delay(100); // The backlight takes 50 ms to dim
     if (!link_radio_start())
     {
+        save_power(false);
         rg_gui_alert(_("Link cable"), _("Could not start the radio."));
         return false;
     }

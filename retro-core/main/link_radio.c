@@ -16,6 +16,9 @@
 #include <string.h>
 
 #define CHANNEL 1
+// In 0.25 dBm steps: 5 dBm instead of the default 20 dBm. At full power the peaks of a few hundred mA restart a console
+// that runs on weak batteries. Both players sit close together, so the range isn't needed.
+#define TX_POWER 20
 #define TRY(x) if ((err = (x)) != ESP_OK) { RG_LOGE("%s = 0x%x", #x, err); goto fail; }
 
 static const uint8_t broadcast[ESP_NOW_ETH_ALEN] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff};
@@ -58,6 +61,7 @@ bool link_radio_start(void)
     TRY(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     TRY(esp_wifi_set_mode(WIFI_MODE_STA));
     TRY(esp_wifi_start());
+    TRY(esp_wifi_set_max_tx_power(TX_POWER)); // Only works after the start
     TRY(esp_wifi_set_ps(WIFI_PS_NONE)); // Power saving would add up to 100 ms per byte
     TRY(esp_wifi_set_channel(CHANNEL, WIFI_SECOND_CHAN_NONE));
     TRY(esp_now_init());

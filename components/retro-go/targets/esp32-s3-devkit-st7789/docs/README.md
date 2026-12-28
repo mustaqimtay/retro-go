@@ -7,7 +7,8 @@ This target runs Retro-Go on an ESP32-S3-DevKitC-1 with a 2.4" or 2.8" ST7789V 2
 > - Two targets share this board. Keep them separate and don't edit one to fit the other:
 >   - [`esp32-s3-devkit`](../../esp32-s3-devkit/config.h) is the original build. It drives an **ILI9341** panel and keeps games and saves in the internal flash partition `vfs` (0x470000, 11.5 MB), with microSD disabled.
 >   - `esp32-s3-devkit-st7789` (this folder) drives an **ST7789V** panel and uses the **microSD card only**. It never mounts `vfs`.
-> - Both use the same GPIOs, buttons, I²S pins and `sdkconfig` (16 MB flash, octal PSRAM).
+> - A second device with the screen, microSD and amplifier on other pins uses [`esp32-s3-devkit-st7789-v2`](../../esp32-s3-devkit-st7789-v2/docs/README.md). It includes this folder's `config.h`, so changes here other than those pins affect it too.
+> - The two targets above use the same GPIOs, buttons, I²S pins and `sdkconfig` (16 MB flash, octal PSRAM).
 > - Outside this folder, the only change for this target is one `#elif` in [`components/retro-go/config.h`](../../../config.h). That line maps `RG_TARGET_ESP32_S3_DEVKIT_ST7789` to this `config.h`.
 > - The ST7789V uses the shared ILI9341 driver (`RG_SCREEN_DRIVER 0`). That driver already sends software reset, the pixel format (RGB565), sleep out and display on, and it writes `MADCTL` from `RG_SCREEN_ROTATION` and `RG_SCREEN_RGB_BGR`. `RG_SCREEN_INIT()` holds only the ST7789V power and gamma settings, plus the inversion command. This panel needs inversion **off** (`0x20`): `0x21` gave negative colors on 2026-12-21.
 > - The display settings were written without seeing the panel run. If the picture is wrong, see [Fixing the picture](#fixing-the-picture).

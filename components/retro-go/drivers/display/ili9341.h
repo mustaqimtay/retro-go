@@ -218,10 +218,13 @@ static void lcd_init(void)
     spi_init();
 
     // Setup Data/Command line
+    // Some pins start in another mode (JTAG on GPIO39-42 of the ESP32-S3) and gpio_set_direction doesn't change that
+    gpio_reset_pin(RG_GPIO_LCD_DC);
     gpio_set_direction(RG_GPIO_LCD_DC, GPIO_MODE_OUTPUT);
     gpio_set_level(RG_GPIO_LCD_DC, 1);
 
 #if defined(RG_GPIO_LCD_RST)
+    gpio_reset_pin(RG_GPIO_LCD_RST);
     gpio_set_direction(RG_GPIO_LCD_RST, GPIO_MODE_OUTPUT);
     gpio_set_level(RG_GPIO_LCD_RST, 0);
     rg_usleep(100 * 1000);
