@@ -35,20 +35,24 @@ Not tested: range, a real console's buttons and menus, and other games.
 
 ## Hardware
 
-Enabled for two targets, which differ only in where games and saves are kept (see `RG_ENABLE_GB_LINK` in
-`retro-core/CMakeLists.txt`):
+Enabled for five targets, which differ only in screen, wiring and in where games and saves are kept (see
+`RG_ENABLE_GB_LINK` in `retro-core/CMakeLists.txt`):
 
 | Target | Storage |
 | --- | --- |
 | `esp32-s3-devkit-st7789` | microSD card |
+| `esp32-s3-devkit-st7789-v2` | microSD card. Same console with other [wiring](components/retro-go/targets/esp32-s3-devkit-st7789-v2/docs/README.md). |
 | `esp32-s3-devkit-st7789-flash` | Internal flash partition `vfs`, 10 MB. For when the card or its reader doesn't work. |
+| `esp32-s3-devkit-st7789-v2-flash` | Same internal flash storage, with the `-v2` wiring. |
+| `esp32-s3-devkit-link` | Same internal flash storage, for the ILI9341 console (`esp32-s3-devkit` pins). |
 
 The Wi-Fi driver makes `retro-core` about 1.3 MB, which doesn't fit its usual 1 MB partition. The table in
 [link-cable-partitions.csv](retro-core/link-cable-partitions.csv) gives it a 1.5 MB slot at 0x470000 instead.
 The rest of the flash, from 0x5f0000, becomes the `vfs` partition of the `-flash` target.
 
 **Don't write this table to an `esp32-s3-devkit` board.** Its own `vfs` partition starts at 0x470000, so its games
-would be overwritten.
+would be overwritten. To move such a board to `esp32-s3-devkit-link`, copy its games and saves first, then write them
+back in a new image at 0x5f0000.
 
 The radio needs about 90 KB of internal memory. To leave room for it, only the first 16 KB of a Game Boy ROM is kept
 in internal memory and the rest goes to PSRAM. With the radio on, about 36 KB stays free.
