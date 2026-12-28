@@ -134,7 +134,14 @@ static inline void write_update(const rg_surface_t *update)
     int lines_remaining = draw_height;
     int lines_updated = 0;
     int window_top = -1;
+#ifndef RG_GBA_APP
     int osd_next_call = 20;
+#else
+    // Hold one changed stripe so only the final pixel transaction is tagged,
+    // even when partial updates omit the bottom of the viewport.
+    uint16_t *pending = NULL;
+    size_t pending_bytes = 0;
+#endif
 
     for (int y = 0; y < draw_height;)
     {
@@ -230,11 +237,20 @@ static inline void write_update(const rg_surface_t *update)
 
         if (need_update)
         {
+#ifdef RG_GBA_APP
+            if (pending)
+                spi_queue_transaction(pending, pending_bytes, 3);
+#endif
             int left = display.screen.margins.left + draw_left;
             int top = display.screen.margins.top + draw_top + y - lines_to_copy;
             if (top != window_top)
                 lcd_set_window(left, top, draw_width, lines_remaining);
+#ifdef RG_GBA_APP
+            pending = line_buffer;
+            pending_bytes = draw_width * lines_to_copy * sizeof(*line_buffer);
+#else
             lcd_send_buffer(line_buffer, draw_width * lines_to_copy);
+#endif
             window_top = top + lines_to_copy;
             lines_updated += lines_to_copy;
         }
@@ -244,6 +260,7 @@ static inline void write_update(const rg_surface_t *update)
             lcd_send_buffer(line_buffer, 0);
         }
 
+#ifndef RG_GBA_APP
         // Drawing the OSD as we progress reduces flicker compared to doing it once at the end
         if (osd_next_call && draw_top + y >= osd_next_call)
         {
@@ -251,9 +268,16 @@ static inline void write_update(const rg_surface_t *update)
             window_top = -1;
         }
 
+#endif
         lines_remaining -= lines_to_copy;
     }
 
+#ifdef RG_GBA_APP
+    if (pending)
+        spi_queue_transaction(pending, pending_bytes, 3 | 4);
+    // An OSD command changes the SPI window, so finish the pending stripe first.
+    draw_on_screen_display(0, display.screen.height);
+#endif
     if (lines_updated > draw_height * 0.80f)
         counters.fullFrames++;
     else

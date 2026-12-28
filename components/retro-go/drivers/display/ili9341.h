@@ -7,6 +7,13 @@
 static spi_device_handle_t spi_dev;
 static QueueHandle_t spi_transactions;
 static QueueHandle_t spi_buffers;
+#ifdef RG_GBA_APP
+static uint32_t completed_updates;
+uint32_t rg_display_completed_updates(void)
+{
+    return __atomic_load_n(&completed_updates, __ATOMIC_RELAXED);
+}
+#endif
 
 #define SPI_TRANSACTION_COUNT (10)
 #define SPI_BUFFER_COUNT      (5)
@@ -83,6 +90,10 @@ static void spi_task(void *arg)
 
     while (spi_device_get_trans_result(spi_dev, &t, portMAX_DELAY) == ESP_OK)
     {
+#ifdef RG_GBA_APP
+        if ((uintptr_t)t->user & 4)
+            __atomic_add_fetch(&completed_updates, 1, __ATOMIC_RELAXED);
+#endif
         if ((int)t->user & 2)
             spi_give_buffer((uint16_t *)t->tx_buffer);
         xQueueSend(spi_transactions, &t, portMAX_DELAY);

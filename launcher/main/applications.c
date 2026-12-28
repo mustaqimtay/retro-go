@@ -5,6 +5,11 @@
 #include <string.h>
 #include <errno.h>
 
+#if defined(ESP_PLATFORM) && (defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789) || defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2))
+#define RG_GBA_SD_LAUNCHER
+#include <esp_ota_ops.h>
+#endif
+
 #include "applications.h"
 #include "bookmarks.h"
 #include "gui.h"
@@ -36,6 +41,12 @@ static int scan_folder_cb(const rg_scandir_t *entry, void *arg)
 
     if (entry->is_file)
     {
+#ifdef RG_GBA_SD_LAUNCHER
+        // Leave room for the save directory, slot and recovery suffixes.
+        if (!strcmp(app->short_name, "gba") &&
+            (strlen(entry->path) + 32 > RG_PATH_MAX || entry->basename - entry->path > 80))
+            return RG_SCANDIR_SKIP;
+#endif
         if (rg_extension_match(entry->basename, app->extensions))
             type = RETRO_TYPE_FILE;
     }
@@ -632,6 +643,17 @@ void application_show_file_menu(retro_file_t *file, bool advanced)
         }
         if (has_sram && rg_gui_confirm(_("Delete sram file?"), 0, 0))
         {
+#ifdef RG_GBA_SD_LAUNCHER
+            // Explicit deletion also discards the two recovery candidates.
+            if (!strcmp(file->app->short_name, "gba"))
+            {
+                char copy[RG_PATH_MAX + 8];
+                snprintf(copy, sizeof(copy), "%s.bak", sram_path);
+                remove(copy);
+                snprintf(copy, sizeof(copy), "%s.tmp", sram_path);
+                remove(copy);
+            }
+#endif
             remove(sram_path);
         }
         break;
@@ -693,7 +715,16 @@ void applications_init(void)
     application("Super Nintendo", "snes", "smc sfc zip", "retro-core", 0);
     application("Nintendo Gameboy", "gb", "gb gbc zip", "retro-core", 0);
     application("Nintendo Gameboy Color", "gbc", "gbc gb zip", "retro-core", 0);
+#ifdef RG_GBA_SD_LAUNCHER
+    // An empty OTA slot alone should not enable a tab.
+    const esp_partition_t *gba = esp_partition_find_first(ESP_PARTITION_TYPE_APP, ESP_PARTITION_SUBTYPE_APP_OTA_5, "gbsp");
+    esp_app_desc_t desc;
+    if (gba && esp_ota_get_partition_description(gba, &desc) == ESP_OK &&
+        !strncmp(desc.project_name, "gbsp", sizeof(desc.project_name)))
+        application("Nintendo Game Boy Advance", "gba", "gba", "gbsp", 0);
+#else
     application("Nintendo Gameboy Advance", "gba", "gba zip", "gbsp", 0);
+#endif
     application("Nintendo Game & Watch", "gw", "gw", "retro-core", 0);
     // application("Sega SG-1000", "sg1", "sms sg sg1", "retro-core", 0);
     application("Sega Master System", "sms", "sms sg zip", "retro-core", 0);

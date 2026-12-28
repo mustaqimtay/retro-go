@@ -23,7 +23,14 @@
 // We can safely assume that no application will submit more than 640 audio frames per call to
 // driver_submit (32000/50). Using a single large buffer risks blocking the call needlessly because
 // some apps submit more than once per cycle or there could be occasional jitter (early submission).
+#ifdef RG_GBA_APP
+#define DMA_BUFFER_COUNT 8
+static QueueHandle_t events;
+static uint32_t underruns;
+uint32_t rg_audio_underruns(void) { return underruns; }
+#else
 #define DMA_BUFFER_COUNT 4
+#endif
 #define DMA_BUFFER_LEN 180
 
 static struct {
@@ -74,7 +81,12 @@ static bool driver_init(int device, int sample_rate)
         #if CONFIG_IDF_TARGET_ESP32
             .use_apll = true, // External DAC may care about accuracy
         #endif
+#ifdef RG_GBA_APP
+            .tx_desc_auto_clear = true,
+        }, 32, &events);
+#else
         }, 0, NULL);
+#endif
         if (ret == ESP_OK)
         {
             ret = i2s_set_pin(I2S_NUM_0, &(i2s_pin_config_t) {
@@ -129,6 +141,13 @@ static bool driver_deinit(void)
 
 static bool driver_submit(const rg_audio_frame_t *frames, size_t count)
 {
+#ifdef RG_GBA_APP
+    // IDF's legacy TX driver reports a full queue of unreplenished DMA buffers.
+    i2s_event_t event;
+    while (events && xQueueReceive(events, &event, 0))
+        if (event.type == I2S_EVENT_TX_Q_OVF && !state.muted)
+            underruns++;
+#endif
     float volume = state.muted ? 0.f : (state.volume * 0.01f);
     bool use_internal_dac = state.device == 0;
     rg_audio_frame_t buffer[DMA_BUFFER_LEN];
@@ -176,7 +195,11 @@ static bool driver_submit(const rg_audio_frame_t *frames, size_t count)
         buffer[pos].left = left;
         buffer[pos].right = right;
 
+#ifdef RG_GBA_APP
+        if (++pos == RG_COUNT(buffer) || i == count - 1)
+#else
         if (i == count - 1 || ++pos == RG_COUNT(buffer))
+#endif
         {
             size_t written;
             if (i2s_write(I2S_NUM_0, (void *)buffer, pos * 4, &written, 1000) != ESP_OK)

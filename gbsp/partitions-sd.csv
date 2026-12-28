@@ -1,0 +1,11 @@
+# Dedicated card-only layout. Overlaps internal vfs on flash-storage boards.
+# Never apply to an existing console without identifying and backing up its table and data.
+nvs,        data, nvs,     0x9000,   0x4000
+otadata,    data, ota,     0xd000,   0x2000
+phy_init,   data, phy,     0xf000,   0x1000
+launcher,   app,  ota_0,   0x10000,  0x100000
+prboom-go,  app,  ota_2,   0x210000, 0xc0000
+gwenesis,   app,  ota_3,   0x2d0000, 0x100000
+fmsx,       app,  ota_4,   0x3d0000, 0xa0000
+retro-core, app,  ota_1,   0x470000, 0x180000
+gbsp,       app,  ota_5,   0x5f0000, 0x200000

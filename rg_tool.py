@@ -120,6 +120,16 @@ def build_app(app, device_type, with_profiling=False, no_networking=False, is_re
     args.append(f"-DRG_BUILD_RELEASE={1 if is_release else 0}")
     args.append(f"-DRG_ENABLE_PROFILING={1 if with_profiling else 0}")
     args.append(f"-DRG_ENABLE_NETWORKING={0 if no_networking else 1}")
+    if app == "gbsp":
+        # Isolate each wiring and SDK. IDF reads the SD-only CSV in gbsp/.
+        os.putenv("SDKCONFIG_DEFAULTS", os.path.abspath("gbsp/sdkconfig.defaults"))
+        directory = os.path.abspath(os.path.join(app, "build", device_type))
+        run([IDF_PY, "-B", directory, "-DSDKCONFIG=" + os.path.join(directory, "sdkconfig"),
+             *args[2:], "-DRG_GBA_SMOKE=OFF", "app"], cwd=os.path.abspath(app))
+        if os.path.getsize(os.path.join(directory, "gbsp.bin")) > 0x200000:
+            raise ValueError("gbsp exceeds its 2 MiB SD layout slot")
+        print("Build only. Do not use IDF flash commands on existing consoles. See gbsp/README.md.")
+        return
     with open("partitions.csv", "w") as f:
         f.write("# This table isn't used, it's just needed to avoid esp-idf build failures.\n")
         f.write("dummy, app, ota_0, 65536, 3145728\n")
@@ -165,7 +175,7 @@ parser.add_argument(
     "command", choices=["build-fw", "build-img", "release", "build", "clean", "flash", "monitor", "run", "profile", "install"],
 )
 parser.add_argument(
-    "apps", nargs="*", default="all", choices=["all"] + list(PROJECT_APPS.keys())
+    "apps", nargs="*", default="all", choices=["all", "gbsp"] + list(PROJECT_APPS.keys())
 )
 parser.add_argument(
     "--target", default=DEFAULT_TARGET, choices=set(TARGETS), help="Device to target"
@@ -198,7 +208,13 @@ os.putenv("IDF_TARGET", IDF_TARGET)
 
 command = args.command
 apps = DEFAULT_APPS.split() if "all" in args.apps else args.apps
-apps = [app for app in PROJECT_APPS.keys() if app in apps] # Ensure ordering and uniqueness
+if "gbsp" in args.apps or "gbsp" in apps:
+    if command != "build" or args.apps != ["gbsp"]:
+        exit("Build gbsp separately with 'build gbsp'. The legacy image layout cannot package it.")
+    if args.target not in ("esp32-s3-devkit-st7789", "esp32-s3-devkit-st7789-v2"):
+        exit("gbsp requires an ST7789 microSD target.")
+else:
+    apps = [app for app in PROJECT_APPS.keys() if app in apps] # Ensure ordering and uniqueness
 
 try:
     if command in ["clean", "release"]:
