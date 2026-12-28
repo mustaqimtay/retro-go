@@ -114,6 +114,41 @@ static unsigned run_frames(void)
     return rg_crc32(0, (u8 *)gba_screen_pixels, 240 * 160 * 2);
 }
 
+static void eeprom_bits(unsigned value, int bits)
+{
+    while (bits--)
+        write_eeprom(0, value >> bits & 1);
+}
+
+static void backup_flag(void)
+{
+    static const struct { u16 address, value; } identify[] = {
+        {0x5555, 0xaa}, {0x2aaa, 0x55}, {0x5555, 0x90}, {0x5555, 0xaa}, {0x2aaa, 0x55}, {0x5555, 0xf0},
+    }, program[] = {{0x5555, 0xaa}, {0x2aaa, 0x55}, {0x5555, 0xa0}, {0x1234, 0x77}};
+    // Games identify the chip at every boot. That must not rewrite the save file.
+    gamepak_backup_dirty = 0;
+    for (int i = 0; i < RG_COUNT(identify); i++)
+        write_backup(identify[i].address, identify[i].value);
+    CHECK(!gamepak_backup_dirty);
+    for (int i = 0; i < RG_COUNT(program); i++)
+        write_backup(program[i].address, program[i].value);
+    CHECK(gamepak_backup_dirty && gamepak_backup[0x1234] == 0x77);
+    gamepak_backup_dirty = 0;
+    eeprom_bits(0x3 << 7 | 5 << 1, 9); // read request for block 5
+    CHECK(!gamepak_backup_dirty);
+    for (int i = 0; i < 68; i++)
+        read_eeprom();
+    eeprom_bits(0x2 << 6 | 5, 8); // write request
+    for (int i = 0; i < 64; i++)
+    {
+        gamepak_backup_dirty = 0; // the app may flush between bits
+        eeprom_bits(i & 1, 1);
+        CHECK(gamepak_backup_dirty);
+    }
+    eeprom_bits(0, 1);
+    CHECK(gamepak_backup[40] == 0x55 && gamepak_backup[47] == 0x55);
+}
+
 void app_main(void)
 {
     CHECK(gba_buttons(RG_KEY_SELECT | RG_KEY_LEFT, 0) == (1 << RETRO_DEVICE_ID_JOYPAD_L));
@@ -150,6 +185,7 @@ void app_main(void)
     memset(gamepak_backup, 0xff, sizeof(gamepak_backup));
     CHECK(run_frames() == crc);
     CHECK(gba_load_state(snapshot) && run_frames() == crc);
+    backup_flag();
     printf("GBA PASS %d MiB JIT %d CRC %08x\n", TEST_MIB, TEST_JIT, crc);
     fflush(stdout);
 }

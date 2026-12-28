@@ -32,6 +32,7 @@ The default Retro-Go build still selects the original apps. The GBA build uses i
 - Select + Start opens the game menu. Select + A opens Options. Select + Left and Select + Right send L and R. The L/R option can change these to Select + Up and Select + Down or turn them off. The active chord consumes Select and its direction.
 - The default image is centered at 240×160. Choose Fit to preserve aspect ratio on the larger viewport. Existing volume and brightness controls remain available.
 - Cartridge saves use `/retro-go/saves/gba/<filename>.gba.sram`. The raw file is always 128 KiB, including both Flash banks. A short or oversized existing file blocks launch. Keep copies of imported data. GBA states cannot be imported from another emulator.
+- The file is written only when save data changes. Starting a game and leaving without saving does not touch it or its `.bak` copy.
 - Writes wait for one second of quiet, with a ten-second limit for continuous changes. Opening a menu, saving a state, resetting or exiting flushes pending data. Each replacement is written to `.tmp` and synced first. If the primary is missing, the app prefers the previous `.bak` copy, then an exact-length temporary file. A failed write leaves the in-memory data pending. Resolve any error before exiting. FAT and SD controllers cannot guarantee recovery from abrupt power loss.
 - Save & Continue, Save & Quit and Resume use Retro-Go's slots, screenshots and `.sav` convention. Each state has a 416 KiB gpSP payload plus a header with a cartridge header fingerprint and payload CRC. In-game saves have their own lifetime. Restoring a state does not restore an older cartridge file.
 - FireRed and Emerald use gpSP's 128 KiB profiles. Emerald's RTC follows Retro-Go system time and depends on the clock being correct. The app keeps the existing 32-bit clock cache format. Verify time after a power cycle.
@@ -52,6 +53,14 @@ cc -Wall -Wextra -Werror -fsanitize=address,undefined -Igbsp/main \
 /tmp/rg-gba-files
 ```
 
+`play.py` plays the unmodified FireRed 1.0 (USA) cartridge from your own dump. It reads the file from the computer and leaves it out of the image and the repository.
+
+```sh
+python tests/gba/play.py "/path/to/firered.gba"
+```
+
+It starts a new game, saves, restores a state and wins the first rival battle with the JIT. The interpreter plays the same script as far as Pallet Town. Both then start again with only the cartridge save and choose Continue. The test compares screenshots with known checksums and checks that the save is marked for writing only after the game saves. Pictures are in `gbsp/build/play/*/shots.png`. QEMU does not model PSRAM or card timing, so this says nothing about speed on a console.
+
 Set `GBA_TEST_BOOTLOADER` to an existing S3 bootloader binary to substitute it in the virtual image. The test selects OTA slot 5 in the virtual OTA data. It runs the app's engine and renderer with simulated storage and omits the physical frontend.
 
 | Check | Observed locally |
@@ -61,10 +70,11 @@ Set `GBA_TEST_BOOTLOADER` to an existing S3 bootloader binary to substitute it i
 | IDF 4.4.8 launcher first / v2 | 934,144 / 933,808 bytes. The other eight legacy builds matched their respective [baseline sizes](../docs/gba-baseline.csv). |
 | Synthetic 16 / 32 MiB, JIT | Frame CRCs `e51d0a0c` / `d8693e5e`. Matched after state restore, forced fallback and reset. Correct last ROM word and separate Flash banks. |
 | Cold interpreter, 16 MiB | Same frame CRC as JIT. Both execution modes tested with IDF 5.5.5 and 4.4.8 bootloaders. |
+| FireRed 1.0 in QEMU | New game, in-game save, state restore, first battle and Continue after a cold start passed. JIT and interpreter screens matched up to Pallet Town, except for the animated title. |
 | Host file tests | Passed first save, both banks, interrupted replacement, backup recovery, exact-length checks and invalid file rejection under ASan and UBSan. |
 | Existing GB link protocol | 1,024 ordered exchanges with injected loss and duplication, timeout and reconnection passed. See the [baseline report](../docs/gba-feasibility.md) for simulator fixture limitations. |
 
-These results do not establish physical FPS, audio stability, real-card timing, commercial game compatibility or successful switching between apps on a live console. The simulator needs specific Crystal RED and BLUE saves with two-member parties near Elm's lab. The available copies start elsewhere with six members. No physical tests have been performed.
+These results do not establish physical FPS, audio stability, real-card timing, compatibility with other commercial games or successful switching between apps on a live console. The simulator needs specific Crystal RED and BLUE saves with two-member parties near Elm's lab. The available copies start elsewhere with six members. No physical tests have been performed.
 
 On an approved test device, check brightness, volume, menu shortcuts, resume, reboot persistence and return to the launcher first. Compare native size and Fit in the same FireRed and Emerald overworld, battle, transition and save scenes. Record the ROM revision, overlay values and audible glitches. The goal is full guest speed and at least 30 completed updates per second during changing scenes. Recheck every existing app and exercise Crystal trading, battles, link loss, reconnection and low-power behavior on both consoles before deployment.
 

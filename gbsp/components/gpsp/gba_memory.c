@@ -391,7 +391,7 @@ size_t (*gamepak_fread)(void *buffer, size_t length, FILE *fp);
 u32 gbc_sound_wave_update = 0;
 
 u32 backup_type = BACKUP_UNKN;
-u8 gamepak_backup_dirty;   /* set on every backup write: the app saves the .sram file */
+u8 gamepak_backup_dirty;   /* set when the save data changes: the app saves the .sram file */
 u32 backup_type_reset = BACKUP_UNKN;
 u32 flash_mode = FLASH_BASE_MODE;
 u32 flash_command_position = 0;
@@ -521,7 +521,6 @@ u32 eeprom_counter = 0;
 
 void function_cc write_eeprom(u32 unused_address, u32 value)
 {
-  gamepak_backup_dirty = 1;
   switch(eeprom_mode)
   {
     case EEPROM_BASE_MODE:
@@ -572,6 +571,7 @@ void function_cc write_eeprom(u32 unused_address, u32 value)
       break;
 
     case EEPROM_WRITE_MODE:
+      gamepak_backup_dirty = 1;
       gamepak_backup[eeprom_address + (eeprom_counter / 8)] |=
        (value & 0x01) << (7 - (eeprom_counter % 8));
       eeprom_counter++;
@@ -1094,9 +1094,25 @@ extern u8 gbsp_pal_dirty;   /* video.cpp: the renderer copies the palette */
 }                                                                             \
 
 
+// Chip commands (ID, bank switch, terminate) also arrive as writes. Only a
+// changed byte may mark the save dirty, or every boot rewrites the file.
+static void store_backup(u32 address, u8 value)
+{
+  if (gamepak_backup[address] != value)
+  {
+    gamepak_backup[address] = value;
+    gamepak_backup_dirty = 1;
+  }
+}
+
+static void erase_backup(u32 address, u32 size)
+{
+  while (size--)
+    store_backup(address++, 0xFF);
+}
+
 void function_cc write_backup(u32 address, u32 value)
 {
-  gamepak_backup_dirty = 1;
   value &= 0xFF;
 
   if(backup_type == BACKUP_EEPROM)
@@ -1157,7 +1173,7 @@ void function_cc write_backup(u32 address, u32 value)
           // Erase chip
           if(flash_mode == FLASH_ERASE_MODE)
           {
-            memset(gamepak_backup, 0xFF, 1024 * 128);
+            erase_backup(0, 1024 * 128);
             flash_mode = FLASH_BASE_MODE;
           }
           break;
@@ -1168,7 +1184,7 @@ void function_cc write_backup(u32 address, u32 value)
       flash_command_position = 0;
     }
     if(backup_type == BACKUP_SRAM)
-      gamepak_backup[0x5555] = value;
+      store_backup(0x5555, value);
   }
   else
 
@@ -1182,7 +1198,7 @@ void function_cc write_backup(u32 address, u32 value)
     {
       // Erase sector
       u32 fulladdr = (address & 0xF000) + 64*1024*flash_bank_num;
-      memset(&gamepak_backup[fulladdr], 0xFF, 1024 * 4);
+      erase_backup(fulladdr, 1024 * 4);
       flash_mode = FLASH_BASE_MODE;
       flash_command_position = 0;
     }
@@ -1201,7 +1217,7 @@ void function_cc write_backup(u32 address, u32 value)
     {
       // Write value to flash ROM
       u32 fulladdr = address + 64*1024*flash_bank_num;
-      gamepak_backup[fulladdr] = value;
+      store_backup(fulladdr, value);
       flash_mode = FLASH_BASE_MODE;
     }
     else
@@ -1209,7 +1225,7 @@ void function_cc write_backup(u32 address, u32 value)
     if(backup_type == BACKUP_SRAM)
     {
       // Write value to SRAM
-      gamepak_backup[address] = value;
+      store_backup(address, value);
     }
   }
 }
