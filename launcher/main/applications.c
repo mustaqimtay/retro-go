@@ -5,7 +5,8 @@
 #include <string.h>
 #include <errno.h>
 
-#if defined(ESP_PLATFORM) && (defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789) || defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2))
+#if defined(ESP_PLATFORM) && (defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789) || defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2) || \
+                             defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V3))
 #define RG_GBA_SD_LAUNCHER
 #include <esp_ota_ops.h>
 #endif

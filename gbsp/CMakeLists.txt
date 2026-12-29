@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.16)
 set(COMPONENTS main retro-go gpsp xjit)
 set(RG_ENABLE_NETWORKING 0)
-if(NOT RG_BUILD_TARGET MATCHES "^RG_TARGET_ESP32_S3_DEVKIT_ST7789(_V2)?$")
+if(NOT RG_BUILD_TARGET MATCHES "^RG_TARGET_ESP32_S3_DEVKIT_ST7789(_V2|_V3)?$")
     message(FATAL_ERROR "gbsp requires an ST7789 microSD target")
 endif()
 set(SDKCONFIG_DEFAULTS "${CMAKE_CURRENT_LIST_DIR}/sdkconfig.defaults")

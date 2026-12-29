@@ -9,6 +9,7 @@ This is a fork of Retro-Go for a home-built handheld on an ESP32-S3-DevKitC-1 (1
 | `esp32-s3-devkit-st7789` | ST7789V 240×320, run landscape | microSD only | [docs](components/retro-go/targets/esp32-s3-devkit-st7789/docs/README.md) |
 | `esp32-s3-devkit-st7789-v2` | Same as `esp32-s3-devkit-st7789`, with the screen, microSD and amplifier on other pins | microSD only | [docs](components/retro-go/targets/esp32-s3-devkit-st7789-v2/docs/README.md) |
 | `esp32-s3-devkit-st7789-v2-flash` | Same wiring as `esp32-s3-devkit-st7789-v2` | Internal flash partition `vfs` (0x5f0000, 10 MB). For the console without a microSD. | [LINK_CABLE.md](LINK_CABLE.md#hardware) |
+| `esp32-s3-devkit-st7789-v3` | Same as `esp32-s3-devkit-st7789-v2`, with TFT CS on GPIO13 | microSD only | [docs](components/retro-go/targets/esp32-s3-devkit-st7789-v3/docs/README.md) |
 
 - To change one setup, add or edit a target folder. Don't edit the other target's `config.h`. `esp32-s3-devkit-st7789-v2` includes the `esp32-s3-devkit-st7789` one and replaces only its pins. Both wirings are in use on real devices, so check which one a device has before flashing.
 - A new target needs a folder under `components/retro-go/targets/` and one `#elif` in `components/retro-go/config.h`.
