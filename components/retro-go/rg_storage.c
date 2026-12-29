@@ -9,6 +9,9 @@
 
 #if defined(RG_STORAGE_SDSPI_HOST)
 #include <driver/sdspi_host.h>
+#include <diskio_impl.h>
+#include <diskio_sdmmc.h>
+#include <sdmmc_cmd.h>
 #define SDCARD_DO_TRANSACTION sdspi_host_do_transaction
 #elif defined(RG_STORAGE_SDMMC_HOST)
 #include <driver/sdmmc_host.h>
@@ -36,6 +39,7 @@ static bool disk_mounted = false;
 #if defined(RG_STORAGE_SDSPI_HOST) || defined(RG_STORAGE_SDMMC_HOST)
 static sdmmc_card_t *card_handle = NULL;
 #endif
+static unsigned card_errors = 0;
 #if defined(RG_STORAGE_FLASH_PARTITION)
 static wl_handle_t wl_handle = WL_INVALID_HANDLE;
 #endif
@@ -60,6 +64,71 @@ static esp_err_t sdcard_do_transaction(int slot, sdmmc_command_t *cmdinfo)
 
     rg_system_set_indicator(RG_INDICATOR_ACTIVITY_DISK, 0);
     return ret;
+}
+#endif
+
+#if defined(RG_STORAGE_SDSPI_HOST)
+// A card can stop answering (loose wire, power dip) and then rejects every command until it is
+// initialized again. Do that below FatFs, so that open files and saves in progress carry on.
+static bool sdcard_restart(void)
+{
+    static sdmmc_card_t fresh; // FatFs holds the volume lock
+    sdmmc_host_t host = card_handle->host;
+    if (host.set_card_clk(host.slot, SDMMC_FREQ_PROBING) != ESP_OK || sdmmc_card_init(&host, &fresh) != ESP_OK)
+        return false;
+    if (memcmp(&fresh.cid, &card_handle->cid, sizeof(fresh.cid)) != 0)
+    {
+        RG_LOGE("A different SD Card was inserted!");
+        return false;
+    }
+    *card_handle = fresh;
+    return true;
+}
+
+static DRESULT sdcard_transfer(void *buffer, DWORD sector, UINT count, bool write)
+{
+    for (int attempt = 0; attempt < 6; ++attempt)
+    {
+        if (attempt > 0)
+        {
+            rg_task_delay(attempt * 10);
+            if (!sdcard_restart())
+                continue;
+        }
+        esp_err_t err = write ? sdmmc_write_sectors(card_handle, buffer, sector, count)
+                              : sdmmc_read_sectors(card_handle, buffer, sector, count);
+        if (err == ESP_OK)
+        {
+            if (attempt > 0)
+                RG_LOGW("SD Card recovered, attempt %d", attempt);
+            return RES_OK;
+        }
+        card_errors++;
+        RG_LOGW("SD Card %s failed (0x%x) at sector %u", write ? "write" : "read", err, (unsigned)sector);
+    }
+    return RES_ERROR;
+}
+
+static DSTATUS sdcard_status(BYTE drive) { return 0; }
+static DRESULT sdcard_read(BYTE drive, BYTE *buffer, DWORD sector, UINT count)
+{
+    return sdcard_transfer(buffer, sector, count, false);
+}
+static DRESULT sdcard_write(BYTE drive, const BYTE *buffer, DWORD sector, UINT count)
+{
+    return sdcard_transfer((void *)buffer, sector, count, true);
+}
+static DRESULT sdcard_ioctl(BYTE drive, BYTE cmd, void *buffer)
+{
+    if (cmd == CTRL_SYNC)
+        return RES_OK;
+    if (cmd == GET_SECTOR_COUNT)
+        *(DWORD *)buffer = card_handle->csd.capacity;
+    else if (cmd == GET_SECTOR_SIZE)
+        *(WORD *)buffer = card_handle->csd.sector_size;
+    else
+        return RES_ERROR;
+    return RES_OK;
 }
 #endif
 
@@ -115,6 +184,14 @@ void rg_storage_init(void)
         err = esp_vfs_fat_sdspi_mount(RG_STORAGE_ROOT, &host_config, &slot_config, &mount_config, &card_handle);
     }
     error_code = (int)err;
+    if (err == ESP_OK)
+    {
+        static const ff_diskio_impl_t diskio = {
+            .init = sdcard_status, .status = sdcard_status, .read = sdcard_read,
+            .write = sdcard_write, .ioctl = sdcard_ioctl,
+        };
+        ff_diskio_register(ff_diskio_get_pdrv_card(card_handle), &diskio);
+    }
 
 #elif defined(RG_STORAGE_SDMMC_HOST)
 
@@ -228,6 +305,11 @@ void rg_storage_deinit(void)
 bool rg_storage_ready(void)
 {
     return disk_mounted;
+}
+
+unsigned rg_storage_get_errors(void)
+{
+    return card_errors;
 }
 
 void rg_storage_commit(void)

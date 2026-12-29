@@ -3,6 +3,7 @@
 // through QEMU semihosting, so the cartridge never enters the flash image.
 #include "engine.h"
 #include "esp_vfs.h"
+#include <errno.h>
 
 #define CHECK(x) do { if (!(x)) { printf("FAIL line %d: %s\n", __LINE__, #x); abort(); } } while (0)
 
@@ -57,10 +58,22 @@ static void host_write(int fd, const void *src, size_t size)
     }
 }
 
-static int open_rom(const char *name, int flags, int mode) { return 0; }
+// Every 50th read fails, and like FatFs the file then stays unreadable until it is reopened.
+static unsigned reads;
+static bool broken;
+static int open_rom(const char *name, int flags, int mode) { broken = false; return 0; }
 static int close_rom(int fd) { return 0; }
 static off_t seek_rom(int fd, off_t off, int whence) { return host(SYS_LSEEK, rom, off, whence); }
-static ssize_t read_rom(int fd, void *dst, size_t size) { return host_read(rom, dst, size); }
+static ssize_t read_rom(int fd, void *dst, size_t size)
+{
+    if (broken || ++reads % 50 == 0)
+    {
+        broken = true;
+        errno = EIO;
+        return -1;
+    }
+    return host_read(rom, dst, size);
+}
 static int stat_rom(int fd, struct stat *st)
 {
     memset(st, 0, sizeof(*st));
@@ -165,6 +178,7 @@ void app_main(void)
             CHECK(!"unknown command");
     }
     CHECK(dynarec_enable == jit);
+    CHECK(gbsp_read_errors > 0 && gbsp_read_errors == reads / 50);
     printf("GBA PLAYED %u frames\n", total);
     fflush(stdout);
 }

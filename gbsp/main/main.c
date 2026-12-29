@@ -196,8 +196,8 @@ static void measure(int64_t now)
              (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM) / 1024);
     snprintf(metrics[2], sizeof(metrics[0]), "%s AUDIO DROP %u", dynarec_enable ? "JIT" : fallback ? "FALLBACK" : "INTERP",
              (unsigned)rg_audio_underruns());
-    snprintf(metrics[3], sizeof(metrics[0]), "ROM %uM MISS %u MAX %ums", (unsigned)gamepak_buffer_count,
-             (unsigned)gbsp_page_faults - misses, (unsigned)gbsp_page_max_us / 1000);
+    snprintf(metrics[3], sizeof(metrics[0]), "ROM %uM MISS %u MAX %ums ERR%u", (unsigned)gamepak_buffer_count,
+             (unsigned)gbsp_page_faults - misses, (unsigned)gbsp_page_max_us / 1000, rg_storage_get_errors() + (unsigned)gbsp_read_errors);
     if (overlay)
         RG_LOGI("%s | %s | %s | %s", metrics[0], metrics[1], metrics[2], metrics[3]);
     misses = gbsp_page_faults;

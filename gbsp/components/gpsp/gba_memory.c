@@ -18,6 +18,8 @@
  */
 
 #include "common.h"
+#include <errno.h>
+#include <unistd.h>
 #include "bios/open_gba_bios.h"
 
 /* Sound */
@@ -378,11 +380,8 @@ u32 gamepak_sticky_bit[1024/32];
 // a lot.
 FILE *gamepak_file_large = NULL;
 static u32 rom_bytes;
-u32 gbsp_page_faults, gbsp_page_max_us;
-/* set by the front end: its own read of ROM data from the file (on the ESP32 a
-   plain fread into PSRAM is one 512-byte sector per SD command); NULL = fread */
-size_t (*gamepak_fread)(void *buffer, size_t length, FILE *fp);
-#define GAMEPAK_FREAD(buf, n, fp) (gamepak_fread ? gamepak_fread((buf), (n), (fp)) : fread((buf), 1, (n), (fp)))
+u32 gbsp_page_faults, gbsp_page_max_us, gbsp_read_errors;
+static char gamepak_path[RG_PATH_MAX + 1];
 
 // Writes to these respective locations should trigger an update
 // so the related subsystem may react to it.
@@ -2307,16 +2306,44 @@ cpu_alert_type dma_transfer(unsigned dma_chan, int *usedcycles)
 
 // The last page of a homebrew ROM may be short. Never expose stale cache
 // contents when a card disappears or returns fewer bytes than its file size.
-static bool read_rom(void *dst, u32 offset, u32 size)
+static bool try_read_rom(void *dst, u32 offset, u32 size)
 {
   if (offset >= rom_bytes)
     return false;
   u32 n = MIN(size, rom_bytes - offset);
-  if (fseek(gamepak_file_large, offset, SEEK_SET) ||
-      GAMEPAK_FREAD(dst, n, gamepak_file_large) != n)
+  if (!gamepak_file_large)
     return false;
+  // Not fread: its 128-byte buffer turns one page into 257 reads.
+  int fd = fileno(gamepak_file_large);
+  if (lseek(fd, offset, SEEK_SET) != (off_t)offset)
+    return false;
+  for (u32 done = 0; done < n;)
+  {
+    ssize_t got = read(fd, (u8 *)dst + done, n - done);
+    if (got <= 0)
+      return false;
+    done += got;
+  }
   if (n < size)
     memset((u8 *)dst + n, 0xff, size - n);
+  return true;
+}
+
+// One bad transfer from the card must not end the game. FatFs keeps failing
+// every later read of a file after an error, so reopen it before trying again.
+static bool read_rom(void *dst, u32 offset, u32 size)
+{
+  for (int attempt = 1; !try_read_rom(dst, offset, size); attempt++)
+  {
+    gbsp_read_errors++;
+    RG_LOGW("ROM read failed at 0x%x, attempt %d, errno %d\n", (unsigned)offset, attempt, errno);
+    if (attempt == 8)
+      return false;
+    rg_task_delay(attempt * 10);
+    if (gamepak_file_large)
+      fclose(gamepak_file_large);
+    gamepak_file_large = fopen(gamepak_path, "rb");
+  }
   return true;
 }
 
@@ -2714,6 +2741,7 @@ void (*gamepak_load_progress)(int percent);
 static s32 load_gamepak_raw(const char *name)
 {
   unsigned i, j;
+  snprintf(gamepak_path, sizeof(gamepak_path), "%s", name);
   gamepak_file_large = fopen(name, "rb");
   if(gamepak_file_large)
   {

@@ -58,6 +58,7 @@ void rg_storage_init(void);
 void rg_storage_deinit(void);
 bool rg_storage_format(void);
 bool rg_storage_ready(void);
+unsigned rg_storage_get_errors(void); // failed SD Card transfers since boot, recovered or not
 void rg_storage_commit(void);
 bool rg_storage_delete(const char *path);
 bool rg_storage_exists(const char *path);
