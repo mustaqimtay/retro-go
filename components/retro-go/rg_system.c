@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#ifdef RG_GBA_APP
+#include <errno.h>
+#endif
 
 #ifdef ESP_PLATFORM
 #include <freertos/FreeRTOS.h>
@@ -84,7 +87,13 @@ static struct
 // The trace will survive a software reset
 static RTC_NOINIT_ATTR panic_trace_t panicTrace;
 // static RTC_NOINIT_ATTR boot_config_t bootConfig;
-static RTC_NOINIT_ATTR time_t rtcValue;
+// IDF 5 widened time_t. Share the IDF 4 launcher's 32-bit RTC and clock.bin.
+#ifdef RG_GBA_APP
+typedef int32_t rg_clock_t;
+#else
+typedef time_t rg_clock_t;
+#endif
+static RTC_NOINIT_ATTR rg_clock_t rtcValue;
 static bool panicTraceCleared = false;
 static bool exitCalled = false;
 static int overclockLevel, overclockMhz;
@@ -756,7 +765,7 @@ bool rg_mutex_take(rg_mutex_t *mutex, int timeoutMS)
 
 void rg_system_load_time(void)
 {
-    time_t time_sec = RG_MAX(rtcValue, RG_BUILD_TIME);
+    rg_clock_t time_sec = RG_MAX(rtcValue, RG_BUILD_TIME);
 #if 0
     if (rg_i2c_read(0x68, 0x00, data, sizeof(data)))
     {
@@ -773,13 +782,13 @@ void rg_system_load_time(void)
 #ifdef ESP_PLATFORM
     settimeofday(&(struct timeval){time_sec, 0}, NULL);
 #endif
-    time_sec = time(NULL); // Read it back to be sure it worked
-    RG_LOGI("Time is now: %s\n", asctime(localtime(&time_sec)));
+    time_t current = time(NULL);
+    RG_LOGI("Time is now: %s\n", asctime(localtime(&current)));
 }
 
 void rg_system_save_time(void)
 {
-    time_t time_sec = time(NULL);
+    rg_clock_t time_sec = time(NULL);
     // We always save to storage in case the RTC disappears.
     if (rg_storage_write_file(RG_BASE_PATH_CACHE "/clock.bin", (void *)&time_sec, sizeof(time_sec), 0))
     {
@@ -1335,6 +1344,20 @@ bool rg_emu_save_state(uint8_t slot)
 
     if ((*app.handlers.saveState)(tempname(".new")))
     {
+#ifdef RG_GBA_APP
+        // FAT cannot rename over an existing file. Preserve the old slot on
+        // write failure, and roll back a failed final rename.
+        bool exists = rg_storage_stat(filename).is_file;
+        if (!exists || ((!remove(tempname(".bak")) || errno == ENOENT) &&
+                        !rename(filename, tempname(".bak"))))
+        {
+            success = !rename(tempname(".new"), filename);
+            if (!success && exists)
+                rename(tempname(".bak"), filename);
+            else if (success)
+                remove(tempname(".bak"));
+        }
+#else
         rename(filename, tempname(".bak"));
 
         if (rename(tempname(".new"), filename) == 0)
@@ -1342,12 +1365,15 @@ bool rg_emu_save_state(uint8_t slot)
             remove(tempname(".bak"));
             success = true;
         }
+#endif
     }
 
     if (!success)
     {
         RG_LOGE("Save failed!\n");
+#ifndef RG_GBA_APP
         rename(filename, tempname(".bak"));
+#endif
         remove(tempname(".new"));
         rg_gui_alert("Save failed", NULL);
     }

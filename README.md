@@ -13,6 +13,10 @@ ODROID-GO and MRGC-G32, check [this list for other devices](components/retro-go/
 The project consists of a launcher and half a dozen applications that have been heavily
 optimized to reduce their cpu, memory, and flash needs without reducing compatibility!
 
+The [experimental Game Boy Advance app](gbsp/README.md) is a separate build for
+ESP32-S3 N16R8 boards with an ST7789 and microSD. Read its partition warning before
+using any installation instructions.
+
 ### Supported systems:
 - Nintendo: **NES, SNES (slow), Gameboy, Gameboy Color, Game & Watch**
 - Sega: **SG-1000, Master System, Mega Drive / Genesis, Game Gear**
