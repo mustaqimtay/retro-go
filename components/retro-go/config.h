@@ -24,6 +24,8 @@
 #include "targets/esp32-s3-devkit-link/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2_FLASH)
 #include "targets/esp32-s3-devkit-st7789-v2-flash/config.h"
+#elif defined(RG_TARGET_ESP32_S3_DEVKIT_SD)
+#include "targets/esp32-s3-devkit-sd/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V3)
 #include "targets/esp32-s3-devkit-st7789-v3/config.h"
 #elif defined(RG_TARGET_ESP32_S3_DEVKIT_ST7789_V2)
