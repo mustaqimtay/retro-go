@@ -22,10 +22,11 @@ Each binary is under `gbsp/build/<target>/gbsp.bin`. Choose by the actual pin co
 | Target | LCD MOSI / clock / CS | SD MISO / MOSI / clock / CS | I²S BCK / WS / data |
 |---|---|---|---|
 | `esp32-s3-devkit-st7789` | 12 / 48 / 14 | 9 / 11 / 13 / 10 | 41 / 42 / 40 |
+| `esp32-s3-devkit-sd` (ILI9341) | 12 / 48 / 14 | 9 / 11 / 13 / 10 | 41 / 42 / 40 |
 | `esp32-s3-devkit-st7789-v2` | 42 / 2 / 39 | 47 / 48 / 21 / 38 | 10 / 11 / 9 |
 | `esp32-s3-devkit-st7789-v3` | 42 / 2 / 13 | 47 / 48 / 21 / 38 | 10 / 11 / 9 |
 
-The default Retro-Go build still selects the original apps. The GBA build uses its own SDK defaults and partition CSV. The launcher checks the OTA slot and project descriptor before offering the tab. The existing once-only Crystal autostart remains in place. The ILI9341 and flash-only targets remain on their original builds. A 16 MiB cartridge cannot share a 16 MiB internal flash chip with firmware.
+The default Retro-Go build still selects the original apps. The GBA build uses its own SDK defaults and partition CSV. The launcher checks the OTA slot and project descriptor before offering the tab. The existing once-only Crystal autostart remains in place. `esp32-s3-devkit-sd` brings GBA to the ILI9341 console. The other ILI9341 targets and the flash-only targets remain on their original builds. A 16 MiB cartridge cannot share a 16 MiB internal flash chip with firmware.
 
 ## Games, controls and recovery
 

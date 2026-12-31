@@ -211,8 +211,8 @@ apps = DEFAULT_APPS.split() if "all" in args.apps else args.apps
 if "gbsp" in args.apps or "gbsp" in apps:
     if command != "build" or args.apps != ["gbsp"]:
         exit("Build gbsp separately with 'build gbsp'. The legacy image layout cannot package it.")
-    if args.target not in ("esp32-s3-devkit-st7789", "esp32-s3-devkit-st7789-v2", "esp32-s3-devkit-st7789-v3"):
-        exit("gbsp requires an ST7789 microSD target.")
+    if args.target not in ("esp32-s3-devkit-st7789", "esp32-s3-devkit-st7789-v2", "esp32-s3-devkit-st7789-v3", "esp32-s3-devkit-sd"):
+        exit("gbsp requires a microSD target.")
 else:
     apps = [app for app in PROJECT_APPS.keys() if app in apps] # Ensure ordering and uniqueness
 

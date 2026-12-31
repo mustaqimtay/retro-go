@@ -6,6 +6,7 @@ This is a fork of Retro-Go for a home-built handheld on an ESP32-S3-DevKitC-1 (1
 | --- | --- | --- | --- |
 | `esp32-s3-devkit` | ILI9341 320×240 | Internal flash partition `vfs` (0x470000, 11.5 MB). microSD disabled because the old card was damaged. | [FLASH.md](FLASH.md), [docs](components/retro-go/targets/esp32-s3-devkit/docs/README.md) |
 | `esp32-s3-devkit-link` | Same as `esp32-s3-devkit` (ILI9341, same pins), plus the Game Boy link cable | Internal flash partition `vfs` (0x5f0000, 10 MB) | [LINK_CABLE.md](LINK_CABLE.md#hardware) |
+| `esp32-s3-devkit-sd` | Same as `esp32-s3-devkit` (ILI9341, same pins), plus the link cable and GBA | microSD only (MISO 9, MOSI 11, SCK 13, CS 10) | [LINK_CABLE.md](LINK_CABLE.md#hardware), [GBA](gbsp/README.md) |
 | `esp32-s3-devkit-st7789` | ST7789V 240×320, run landscape | microSD only | [docs](components/retro-go/targets/esp32-s3-devkit-st7789/docs/README.md) |
 | `esp32-s3-devkit-st7789-v2` | Same as `esp32-s3-devkit-st7789`, with the screen, microSD and amplifier on other pins | microSD only | [docs](components/retro-go/targets/esp32-s3-devkit-st7789-v2/docs/README.md) |
 | `esp32-s3-devkit-st7789-v2-flash` | Same wiring as `esp32-s3-devkit-st7789-v2` | Internal flash partition `vfs` (0x5f0000, 10 MB). For the console without a microSD. | [LINK_CABLE.md](LINK_CABLE.md#hardware) |

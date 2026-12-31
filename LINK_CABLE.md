@@ -35,7 +35,7 @@ Not tested: range, a real console's buttons and menus, and other games.
 
 ## Hardware
 
-Enabled for five targets, which differ only in screen, wiring and in where games and saves are kept (see
+Enabled for these targets, which differ only in screen, wiring and in where games and saves are kept (see
 `RG_ENABLE_GB_LINK` in `retro-core/CMakeLists.txt`):
 
 | Target | Storage |
@@ -45,6 +45,7 @@ Enabled for five targets, which differ only in screen, wiring and in where games
 | `esp32-s3-devkit-st7789-flash` | Internal flash partition `vfs`, 10 MB. For when the card or its reader doesn't work. |
 | `esp32-s3-devkit-st7789-v2-flash` | Same internal flash storage, with the `-v2` wiring. |
 | `esp32-s3-devkit-link` | Same internal flash storage, for the ILI9341 console (`esp32-s3-devkit` pins). |
+| `esp32-s3-devkit-sd` | microSD card, for the ILI9341 console. Uses the table in [partitions-sd.csv](gbsp/partitions-sd.csv), which also has room for GBA. |
 
 The Wi-Fi driver makes `retro-core` about 1.3 MB, which doesn't fit its usual 1 MB partition. The table in
 [link-cable-partitions.csv](retro-core/link-cable-partitions.csv) gives it a 1.5 MB slot at 0x470000 instead.
